@@ -70,7 +70,7 @@
          "autolevel": false
       },
       "settleplate": {
-         "cam_exposure": 20000,
+         "cam_exposure": 25000,
          "led_ring": true,
          "crop_mask": true,
          "crop_mask_cr": 0.434
@@ -93,7 +93,8 @@
          "cam_exposure": 20000,
          "led_ring": true,
          "crop_mask": true,
-         "crop_mask_cr": 0.434
+         "crop_mask_cr": 0.434,
+          "histogram": true
       },
       "plate_no_default_led_ring_on_rect": {
          "cam_exposure": 20000,

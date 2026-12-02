@@ -77,6 +77,7 @@ Supervisor manages the hardware daemon
 sudo supervisorctl start colonizer-hw      # start the hardware daemon
 sudo supervisorctl stop colonizer-hw       # stop
 sudo supervisorctl restart colonizer-hw    # restart
+sudo supervisorctl status colonizer-hw  # Check the actual service status
 ```
 View logs:
 ```bash
