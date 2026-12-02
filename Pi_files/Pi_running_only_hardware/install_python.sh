@@ -22,16 +22,26 @@ if [[ ! -d "$INSTALL_DIR" ]]; then
     exit 1
 fi
 echo "debug: =====> running apt update"
-# update apt
+
+# Refresh package metadata before installing pinned versions.
+# Verify that the pinned package versions are still available from the
+# configured Debian and Raspberry Pi repositories on the Pi.
+# Installation should fail if a pinned version has been removed rather than
+# silently selecting a different version.
+#
+# Repository configuration for Debian and Raspberry Pi is currently defined in:
+#   /etc/apt/sources.list.d/debian.sources
+#   /etc/apt/sources.list.d/raspi.sources
 apt update
 
 echo "==> Installing system packages..."
+
 apt install -y --no-install-recommends \
     python3-venv=3.13.5-1 \
     libgl1=1.7.0-1+b2 \
-    libcamera-dev=0.7.2+rpt20260817-1 \
-    libcap-dev=1:2.75-10+deb13u1+b1 \
-    python3-libcamera=0.7.2+rpt20260817-1 \
+    libcamera-dev=0.8.0+rpt20261104-1 \
+    libcap-dev=1:2.75-10+deb13u1+b3 \
+    python3-libcamera=0.8.0+rpt20261104-1 \
     python3-kms++=0~git20250807.1813ada-1 \
     python3-opencv=4.10.0+dfsg-5
 
