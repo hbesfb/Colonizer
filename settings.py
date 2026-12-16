@@ -108,7 +108,9 @@ class Settings(FileSystemEventHandler):
 		stem, ext = os.path.splitext(os.path.basename(self._filepath))
 		backup_path = os.path.join(backup_dir, f"{stem}_{date.today().isoformat()}{ext}")
 
-		self._observer.unschedule_all()
+		# observer is None in k8s deployments (watchdog disabled)
+		if self._observer:
+			self._observer.unschedule_all()
 		try:
 			with open(self._filepath, 'w') as f:
 				json.dump(self._data, f, indent=3)
@@ -117,7 +119,8 @@ class Settings(FileSystemEventHandler):
 				json.dump(self._data, f, indent=3)
 			self._changed = False
 		finally:
-			self._observer.schedule(self, path=config_dir)
+			if self._observer:
+				self._observer.schedule(self, path=config_dir)
 		return backup_path
 	
 	def on_modified(self, event: FileSystemEvent) -> None:

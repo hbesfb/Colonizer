@@ -70,10 +70,20 @@ def admin_barcodes_save():
 	backup_path = settings.save()
 	Decoder.update_regexp()
 
+	# NOTE (k8s): the config file lives on the container's ephemeral filesystem,
+	# so saved changes only affect the running pod and are lost on restart.
+	# For persistent changes in k8s, update config/kubernetes.json in git and
+	# redeploy; this UI save is only durable on the Pi deployment.
+	is_k8s = os.environ.get('SETTLEPLATE_CONFIG') == 'kubernetes'
+
 	return jsonify({
 		'ok': True,
 		'regex': {cat: updated_regex[cat] for cat in EDITABLE_CATEGORIES},
 		'warnings': warnings,
 		'saved_file': os.path.basename(settings._filepath),
 		'backup_file': os.path.basename(backup_path),
+		'ephemeral': is_k8s,
+		'notice': ('Settings saved to the running container only; changes will be '
+				   'lost on pod restart. Update config/kubernetes.json in git for '
+				   'a persistent change.') if is_k8s else None,
 	})
