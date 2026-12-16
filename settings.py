@@ -100,17 +100,6 @@ class Settings(FileSystemEventHandler):
 			return False
 
 	def save(self):
-<<<<<<< HEAD
-		# do not trigger event on this change
-		# make save() safe; temporarily disable file watching so that saving
-		# the settings does not trigger an automatic reload.
-		if self._observer:
-			self._observer.stop()
-		with open(self._filepath,'w') as f:
-			json.dump(self._data, f, indent=3)
-		if self._observer:
-			self._observer.start()
-=======
 		# pause directory watch during self-write (stopping Observer thread prevents restart)
 		if isinstance(self._reloader, Timer) and self._reloader.is_alive():
 			self._reloader.cancel()
@@ -130,7 +119,6 @@ class Settings(FileSystemEventHandler):
 		finally:
 			self._observer.schedule(self, path=config_dir)
 		return backup_path
->>>>>>> upstream/master
 	
 	def on_modified(self, event: FileSystemEvent) -> None:
 		# Disable reload events for k8s

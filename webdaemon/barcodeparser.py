@@ -29,14 +29,9 @@ class _BarcodeParser():
 
 	def update_regexp(self):
 		self.regex_patterns.clear()
-<<<<<<< HEAD
-		for pattern in ['batch', 'location', 'settleplate']:
-			for regex in settings['regex'][pattern]:
-=======
 		regex_settings = settings['regex']
 		for pattern in CATEGORY_ORDER:
 			for regex in regex_settings.get(pattern, []):
->>>>>>> upstream/master
 				#self.logger.debug("Compiling {p}: r'{r}'".format(p=pattern,r=regex))
 				self.regex_patterns.append(re.compile(regex))
 
@@ -121,13 +116,8 @@ class _BarcodeParser():
 		return cleaned, errors, warnings
 
 	def parse_input(self, text):
-<<<<<<< HEAD
-		# clean the text
-		text = self.string_pattern.sub('', text)
-=======
 		# clean text
 		text = self.clean_text(text)
->>>>>>> upstream/master
 		params = None
 		for pattern in self.regex_patterns:
 			result = pattern.search(text)
