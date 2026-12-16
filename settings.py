@@ -2,6 +2,7 @@ import os
 import secrets
 import json
 import re
+from datetime import date
 from threading import Timer
 # use try-except in at import in case watchdog is not installed
 # (as is the case in k8s)
@@ -99,6 +100,7 @@ class Settings(FileSystemEventHandler):
 			return False
 
 	def save(self):
+<<<<<<< HEAD
 		# do not trigger event on this change
 		# make save() safe; temporarily disable file watching so that saving
 		# the settings does not trigger an automatic reload.
@@ -108,6 +110,27 @@ class Settings(FileSystemEventHandler):
 			json.dump(self._data, f, indent=3)
 		if self._observer:
 			self._observer.start()
+=======
+		# pause directory watch during self-write (stopping Observer thread prevents restart)
+		if isinstance(self._reloader, Timer) and self._reloader.is_alive():
+			self._reloader.cancel()
+		config_dir = os.path.dirname(self._filepath)
+		backup_dir = os.path.join(config_dir, 'backup')
+		stem, ext = os.path.splitext(os.path.basename(self._filepath))
+		backup_path = os.path.join(backup_dir, f"{stem}_{date.today().isoformat()}{ext}")
+
+		self._observer.unschedule_all()
+		try:
+			with open(self._filepath, 'w') as f:
+				json.dump(self._data, f, indent=3)
+			os.makedirs(backup_dir, exist_ok=True)
+			with open(backup_path, 'w') as f:
+				json.dump(self._data, f, indent=3)
+			self._changed = False
+		finally:
+			self._observer.schedule(self, path=config_dir)
+		return backup_path
+>>>>>>> upstream/master
 	
 	def on_modified(self, event: FileSystemEvent) -> None:
 		# Disable reload events for k8s

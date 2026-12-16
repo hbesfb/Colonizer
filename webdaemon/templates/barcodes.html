@@ -1,0 +1,262 @@
+{% extends "interface.html" %}
+
+{% block page_content %}
+<div id="barcodes-page" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px;">
+
+	<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom">
+		<div>
+			<h4 class="mb-0 d-inline-block mr-2">Barcode Settings</h4>
+			<span id="unsaved-badge" class="badge badge-warning" style="display: none;">Unsaved changes</span>
+		</div>
+		<div class="d-flex align-items-center mt-2 mt-sm-0">
+			<button id="btn-revert" type="button" class="btn btn-outline-secondary btn-sm mr-2" disabled>
+				<i class="fa fa-undo mr-1"></i>Revert
+			</button>
+			<button id="btn-save" type="button" class="btn btn-success btn-sm">
+				<i class="fa fa-save mr-1"></i>Save Changes
+			</button>
+		</div>
+	</div>
+
+	<div class="alert alert-success py-2" id="save-success" style="display: none;" role="alert">
+		<span id="save-success-text"></span>
+	</div>
+	<div class="alert alert-danger py-2" id="save-error" style="display: none;" role="alert"></div>
+	<div class="alert alert-warning py-2" id="save-warnings" style="display: none;" role="alert"></div>
+
+	<!-- Scanner & Live Parser Tester -->
+	<div class="card mb-3">
+		<div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center">
+			<strong><i class="fa fa-barcode mr-2"></i>Barcode Scanner Test</strong>
+			<small class="text-muted">Tests against the patterns currently in the editor below (including unsaved edits)</small>
+		</div>
+		<div class="card-body p-3">
+			<p class="small text-muted mb-2">
+				Click inside the field below and scan a barcode with your USB barcode reader (or type a sample string and press <strong>Enter</strong>).
+				After scanning, the text stays selected so your next scan overwrites it automatically.
+			</p>
+			<div class="input-group mb-3">
+				<div class="input-group-prepend">
+					<span class="input-group-text"><i class="fa fa-barcode"></i></span>
+				</div>
+				<input type="text"
+					id="barcode-test-input"
+					class="form-control text-monospace"
+					placeholder="Scan or type a barcode and press Enter..."
+					autocomplete="off"
+					autofocus>
+				<div class="input-group-append">
+					<button id="btn-test-barcode" type="button" class="btn btn-primary">Test</button>
+					<button id="btn-clear-barcode" type="button" class="btn btn-outline-secondary">Clear</button>
+				</div>
+			</div>
+
+			<div id="test-result-panel" class="border rounded p-2 bg-light">
+				<div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+					<div id="test-status-summary">
+						<span class="badge badge-secondary">Waiting for input</span>
+						<span class="small text-muted ml-2">Scan or type a barcode to inspect what is parsed.</span>
+					</div>
+					<div id="test-cleaned-wrap" class="small text-muted" style="display: none;">
+						Cleaned input: <code id="test-cleaned-value"></code>
+					</div>
+				</div>
+
+				<div id="test-warnings" class="mb-2" style="display: none;"></div>
+
+				<div class="table-responsive" id="parsed-fields-wrap" style="display: none;">
+					<table class="table table-sm table-bordered bg-white mb-0" id="parsed-fields-table">
+						<thead class="thead-light">
+							<tr>
+								<th style="width: 30%;">Field</th>
+								<th>Parsed Value</th>
+							</tr>
+						</thead>
+						<tbody id="parsed-fields-body"></tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row">
+		<!-- Left Column: Regex Editors -->
+		<div class="col-lg-7 mb-3" style="min-width: 0;">
+			<div class="card mb-3">
+				<div class="card-header py-2 d-flex justify-content-between align-items-center">
+					<div>
+						<strong>Batch Regexes</strong>
+						<span class="badge badge-info ml-1" title="Required named group">batch</span>
+					</div>
+					<button type="button" class="btn btn-outline-primary btn-sm btn-add-regex" data-category="batch">
+						<i class="fa fa-plus mr-1"></i>Add
+					</button>
+				</div>
+				<div class="card-body p-2">
+					<div id="regex-list-batch"></div>
+					<small class="text-muted mt-1">
+						Matches batch barcodes using <code>(?P&lt;batch&gt;...)</code>. Checked top-to-bottom after <code>user</code>.
+					</small>
+				</div>
+			</div>
+
+			<div class="card mb-3">
+				<div class="card-header py-2 d-flex justify-content-between align-items-center">
+					<div>
+						<strong>Location Regexes</strong>
+						<span class="badge badge-info ml-1" title="Required named group">location</span>
+					</div>
+					<button type="button" class="btn btn-outline-primary btn-sm btn-add-regex" data-category="location">
+						<i class="fa fa-plus mr-1"></i>Add
+					</button>
+				</div>
+				<div class="card-body p-2">
+					<div id="regex-list-location"></div>
+					<small class="text-muted mt-1">
+						Matches sampling location barcodes using <code>(?P&lt;location&gt;...)</code>. Checked after <code>batch</code>.
+					</small>
+				</div>
+			</div>
+
+			<div class="card mb-0">
+				<div class="card-header py-2 d-flex justify-content-between align-items-center">
+					<div>
+						<strong>Settleplate Regexes</strong>
+						<span class="badge badge-info ml-1" title="Required named group">serial</span>
+						<span class="badge badge-secondary ml-1" title="Optional named group">lot</span>
+						<span class="badge badge-secondary ml-1" title="Optional date groups">year / month / day</span>
+					</div>
+					<button type="button" class="btn btn-outline-primary btn-sm btn-add-regex" data-category="settleplate">
+						<i class="fa fa-plus mr-1"></i>Add
+					</button>
+				</div>
+				<div class="card-body p-2">
+					<div id="regex-list-settleplate"></div>
+					<small class="text-muted mt-1">
+						Matches plate barcodes. Requires <code>(?P&lt;serial&gt;...)</code>; optionally extracts <code>lot</code>, <code>year</code>, <code>month</code>, <code>day</code>.
+						Overall match order: <code>user</code> &rarr; <code>batch</code> &rarr; <code>location</code> &rarr; <code>settleplate</code> (first match wins).
+					</small>
+				</div>
+			</div>
+		</div>
+
+		<!-- Right Column: Registered Fields & Regex Tutorial -->
+		<div class="col-lg-5 mb-3" style="min-width: 0;">
+			<div class="card mb-3">
+				<div class="card-header py-2">
+					<strong><i class="fa fa-tags mr-2"></i>Registered Fields</strong>
+				</div>
+				<div class="card-body p-2">
+					<p class="small text-muted mb-2">
+						Only Python <strong>named capture groups</strong> <code>(?P&lt;field&gt;...)</code> are extracted by the parser.
+						Each category uses the fields below:
+					</p>
+					<div class="table-responsive">
+						<table class="table table-sm table-bordered mb-2 small">
+							<thead class="thead-light">
+								<tr>
+									<th>Field</th>
+									<th>Category</th>
+									<th>Purpose</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td><code>batch</code></td>
+									<td><code>batch</code><br><span class="badge badge-info">Required</span></td>
+									<td>Batch identifier; sets active batch during registration.</td>
+								</tr>
+								<tr>
+									<td><code>location</code></td>
+									<td><code>location</code><br><span class="badge badge-info">Required</span></td>
+									<td>Sampling location name saved with the settleplate.</td>
+								</tr>
+								<tr>
+									<td><code>serial</code></td>
+									<td><code>settleplate</code><br><span class="badge badge-info">Required</span></td>
+									<td>Unique plate barcode/serial; checked for duplicates.</td>
+								</tr>
+								<tr>
+									<td><code>lot</code></td>
+									<td><code>settleplate</code><br><span class="badge badge-secondary">Optional</span></td>
+									<td>Lot number; used to check positive-control test status.</td>
+								</tr>
+								<tr>
+									<td><code>year</code><br><code>month</code><br><code>day</code></td>
+									<td><code>settleplate</code><br><span class="badge badge-secondary">Optional (all 3)</span></td>
+									<td>Expiry date components; joined into the expiry date. Two-digit <code>year</code> becomes <code>20XX</code>.</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<small class="text-muted">
+						Note: <code>user</code> regexes (<code>(?P&lt;user&gt;...)</code>, currently {{ user_regex|length }} pattern{{ '' if user_regex|length == 1 else 's' }}) are used for login badges and are preserved untouched when saving here.
+					</small>
+				</div>
+			</div>
+
+			<div class="card mb-0">
+				<div class="card-header py-2">
+					<strong><i class="fa fa-book mr-2"></i>Simple Regex Tutorial</strong>
+				</div>
+				<div class="card-body p-2 small">
+					<p class="mb-2">
+						<strong>1. Named capture groups:</strong> Wrap the part of a barcode you want to capture in
+						<code>(?P&lt;name&gt;...)</code>. Plain parentheses <code>(...)</code> without <code>?P&lt;name&gt;</code> will match text but extract no fields.
+					</p>
+					<p class="mb-2">
+						<strong>2. Input cleaning:</strong> Before any regex runs, characters other than letters, digits,
+						<code>_</code>, <code>:</code>, and <code>-</code> (such as spaces, <code>/</code>, <code>.</code>, or <code>+</code>) are automatically removed.
+					</p>
+					<p class="mb-2">
+						<strong>3. Match priority:</strong> Patterns are checked top-to-bottom across
+						<code>user</code> &rarr; <code>batch</code> &rarr; <code>location</code> &rarr; <code>settleplate</code>.
+						Use the arrow buttons to place more specific patterns above broader ones.
+					</p>
+
+					<div class="table-responsive mb-2">
+						<table class="table table-sm table-bordered mb-0">
+							<thead class="thead-light">
+								<tr>
+									<th>Syntax</th>
+									<th>Meaning</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr><td><code>^</code> / <code>$</code></td><td>Start / end of barcode (recommended to avoid partial matches)</td></tr>
+								<tr><td><code>\d</code> / <code>\d{4}</code></td><td>Any digit (<code>0-9</code>) / exactly 4 digits</td></tr>
+								<tr><td><code>[A-Za-z]{3,5}</code></td><td>3 to 5 letters (upper or lower case)</td></tr>
+								<tr><td><code>\w</code> / <code>.</code></td><td>Letter, digit, or <code>_</code> / any character</td></tr>
+								<tr><td><code>+</code> / <code>*</code> / <code>?</code></td><td>1 or more / 0 or more / optional (0 or 1)</td></tr>
+							</tbody>
+						</table>
+					</div>
+
+					<div class="font-weight-bold mb-1">Examples from <code>default.json</code>:</div>
+					<ul class="pl-3 mb-0">
+						<li class="mb-1">
+							Location prefix: <code>^loc:(?P&lt;location&gt;.+)$</code>
+						</li>
+						<li class="mb-1">
+							Batch code (3&ndash;5 letters + 7 digits): <code>^(?P&lt;batch&gt;[A-Za-z]{3,5}\d{7})$</code>
+						</li>
+						<li>
+							Nested plate serial + lot + date:
+							<code>^(?P&lt;serial&gt;\d+(?P&lt;lot&gt;\d{11})(?P&lt;year&gt;\d{2})(?P&lt;month&gt;\d{2})(?P&lt;day&gt;\d{2}))$</code>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+	</div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+const INITIAL_REGEX = {{ regex_config | tojson }};
+</script>
+<script src="/static/js/barcodes.js"></script>
+{% endblock %}
