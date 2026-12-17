@@ -2,6 +2,7 @@
 .env
 .venv
 devtools
+.devcontainer
 .vscode
 __pycache__
 install/etc/.smbcredentials
