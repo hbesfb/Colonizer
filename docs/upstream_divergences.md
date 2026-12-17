@@ -50,6 +50,27 @@ settings.save() (barcode editor or calibration wizard) would crash
 with AttributeError on every deployment, including the Pi. One line
 added: self._reloader = None.
 
+### Commit 8554af3
+feat: show ephemeral-save warning on calibration save in k8s
+
+Status:
+Adapted (fork-only addition to upstream code, k8s-only behavior)
+
+Files changed:
+
+- webdaemon/routes/calibrate.py
+- webdaemon/static/js/calibrate.js
+
+Reason:
+
+Upstream's new calibration wizard saves camera settings via
+/calibrate/save. In k8s that writes to the container's ephemeral
+filesystem, so calibrations are lost on pod restart. The save
+response now includes "ephemeral": true with a notice (only when
+SETTLEPLATE_CONFIG=kubernetes), and the wizard UI displays it after
+a successful save. Same pattern as the barcode regex save warning
+added in 6a7c8d4. On the Pi deployment nothing changes.
+
 Note: the upstream test suite (tests/) was accepted unmodified, but
 running it requires a local config/testing.json fixture that is
 gitignored upstream and not in the repository. It must be created
