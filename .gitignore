@@ -1,5 +1,7 @@
 .idea
 .env
+.venv
+devtools
 .vscode
 __pycache__
 install/etc/.smbcredentials
