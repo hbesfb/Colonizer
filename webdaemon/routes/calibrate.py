@@ -502,11 +502,21 @@ def calibrate_save():
 		session['capture_settings'] = {}
 		session.modified = True
 
+		# NOTE (k8s): the config file lives on the container's ephemeral filesystem,
+		# so saved calibration only affects the running pod and is lost on restart.
+		# For persistent changes in k8s, update config/kubernetes.json in git and
+		# redeploy; this UI save is only durable on the Pi deployment.
+		is_k8s = os.environ.get('SETTLEPLATE_CONFIG') == 'kubernetes'
+
 		return jsonify({
 			"ok": True,
 			"saved_file": os.path.basename(settings._filepath),
 			"backup_file": os.path.basename(backup_path),
 			"saved": saved_copy,
+			"ephemeral": is_k8s,
+			"notice": ('Calibration saved to the running container only; changes will be '
+					   'lost on pod restart. Update config/kubernetes.json in git for '
+					   'a persistent change.') if is_k8s else None,
 		})
 	except Exception as e:
 		current_app.logger.error(f"Saving calibration settings failed: {e}")
