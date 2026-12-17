@@ -23,6 +23,8 @@ class Settings(FileSystemEventHandler):
 		# observer for config file changes — Disable watchdog for Kubernetes
 		config_file = os.environ.get('SETTLEPLATE_CONFIG', 'default')
 		is_k8s = (config_file == "kubernetes")
+		# timer to reload config on change
+		self._reloader = None
 		self._reload_delay = 0.2
 
 		# Only start watchdog if not k8s and watchdog is installed
