@@ -67,7 +67,7 @@ Upstream's new calibration wizard saves camera settings via
 /calibrate/save. In k8s that writes to the container's ephemeral
 filesystem, so calibrations are lost on pod restart. The save
 response now includes "ephemeral": true with a notice (only when
-SETTLEPLATE_CONFIG=kubernetes), and the wizard UI displays it after
+SETTLEPLATE_CONFIG=kubernetes), and UI displays it after
 a successful save. Same pattern as the barcode regex save warning
 added in 6a7c8d4. On the Pi deployment nothing changes.
 
