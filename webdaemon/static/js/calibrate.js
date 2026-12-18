@@ -330,7 +330,9 @@ function saveCalibration() {
 			wizardState.saved = true;
 			setSuccess(
 				`<strong>Saved!</strong> Written to <code>${escapeHtml(data.saved_file)}</code> (backup: <code>backup/${escapeHtml(data.backup_file)}</code>).` +
-				(data.ephemeral ? ` <br><strong class="text-warning">Note:</strong> ${escapeHtml(data.notice)}` : "")
+				(data.ephemeral
+					? `<div class="alert alert-warning mt-2 mb-0 py-2"><strong>Note:</strong> ${escapeHtml(data.notice)}</div>`
+					: "")
 			);
 			renderSummary(data.saved || {}, wizardState.oldSettings, wizardState.oldExplicit);
 		})
