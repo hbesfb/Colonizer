@@ -22,8 +22,13 @@
 				<a class="nav-link" href="/images/capture">Camera</a>
 			</li>
 			{% if g.isAdmin %}
-			<li class="nav-item" id="nav_settings">
-				<a class="nav-link" href="/admin/settings">Settings</a>
+			<li class="nav-item dropdown" id="nav_settings">
+				<a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Settings</a>
+				<div class="dropdown-menu">
+					<a class="dropdown-item" href="/admin/settings">General</a>
+					<a class="dropdown-item" href="/calibrate">Camera</a>
+					<a class="dropdown-item" href="/admin/barcodes">Barcodes</a>
+				</div>
 			</li>
 			<li class="nav-item dropdown" id="nav_hiscore">
 				<a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">HiScore</a>

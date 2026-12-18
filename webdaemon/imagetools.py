@@ -4,24 +4,53 @@ import numpy as np
 
 def get_circle(image, settings):
 	h,w, *_ = image.shape
-	c_x = settings["crop_mask_cx"]
-	c_y = settings["crop_mask_cy"]
-	c_r = settings["crop_mask_cr"]
-	circle_x = int(w*c_x)
-	circle_y = int(h*c_y)
-	circle_r = int(h*c_r)
+	cx = settings["crop_mask_cx"]
+	cy = settings["crop_mask_cy"]
+	cr = settings["crop_mask_cr"]
+	ref = min(h,w)
+	circle_x = int(w*cx)
+	circle_y = int(h*cy)
+	circle_r = int(ref*cr)
 	return circle_x, circle_y, circle_r     
 
 def gen_mask(image, settings):
 	h,w, *_ = image.shape
-	circle_x, circle_y, circle_r = get_circle(image, settings)
+	cx, cy, cr = get_circle(image, settings)
 	mask = np.zeros([h,w], dtype=np.uint8)
-	cv2.circle(mask, (circle_x, circle_y), circle_r, 1, -1)
+	cv2.circle(mask, ((int(round(cx)), int(round(cy)))), int(round(cr)), 1, -1)
 	return mask
 
 def draw_mask(image, settings):
-	circle_x, circle_y, circle_r = get_circle(image, settings)
-	cv2.circle(image, (circle_x, circle_y), circle_r, (0,255,0), 5)
+	cx, cy, cr = get_circle(image, settings)
+	cv2.circle(image, (int(round(cx)), int(round(cy))), int(round(cr)), (0,255,0), 5)
+	return image
+
+def draw_circle(image, cx, cy, cr, color=(0,255,0), thickness=5):
+	h,w, *_ = image.shape
+	ref = min(h,w)
+	cv2.circle(image, (int(round(ref*cx)), int(round(ref*cy))), int(round(ref*cr)), color, thickness)
+	return image
+
+def draw_rectangle(image, x, y, width, height, angle=0, color=(0,0,255), thickness=5):
+	h,w, *_ = image.shape
+	ref = min(h,w)
+	px = ref * x
+	py = ref * y
+	pw = ref * width
+	ph = ref * height
+	if angle == 0:
+		cv2.rectangle(image, (int(round(px)), int(round(py))), (int(round(px + pw)), int(round(py + ph))), color, thickness)
+	else:
+		theta = math.radians(angle)
+		cos_t = math.cos(theta)
+		sin_t = math.sin(theta)
+		pts = np.array([
+			[px, py],
+			[px + pw * cos_t, py + pw * sin_t],
+			[px + pw * cos_t - ph * sin_t, py + pw * sin_t + ph * cos_t],
+			[px - ph * sin_t, py + ph * cos_t],
+		], dtype=np.float64)
+		cv2.polylines(image, [np.intp(np.round(pts))], isClosed=True, color=color, thickness=thickness)
 	return image
 
 def prep_img(image, factor=1.0):
@@ -178,7 +207,7 @@ def autocrop_ring(img_org, settings):
 	# draw debug image
 	if settings['crop_drawonly']:
 		thrs_rgb = cv2.cvtColor(img_thrs_masked,cv2.COLOR_GRAY2RGB)
-		img = cv2.resize(thrs_rgb, (img_org.shape[0],img_org.shape[1]), interpolation = cv2.INTER_NEAREST)
+		img = cv2.resize(thrs_rgb, img_org.shape[:2], interpolation = cv2.INTER_NEAREST)
 		draw_mask(img, settings)
 		cv2.circle(img, (mask_x, mask_y), mask_r, (255,0,255), 5)
 		img = cv2.addWeighted(img_org, 0.5, img, 1.0, 1.0)
@@ -189,9 +218,9 @@ def autocrop_ring(img_org, settings):
 	
 	# set pixels outside circle to color
 	mask = np.zeros_like(img_org)
-	cv2.circle(mask, (mask_y, mask_x), mask_r, [255,255,255], -1)
+	cv2.circle(mask, (mask_x, mask_y), mask_r, [255,255,255], -1)
 	img_out = cv2.bitwise_and(img_org, mask)
-	img_out = img_out[x1:x2, y1:y2]
+	img_out = img_out[y1:y2,x1:x2]
 
 	return img_out
 
@@ -214,28 +243,33 @@ def rotate_image(image, settings):
 		return image
 	return cv2.rotate(image, dir)
 
-def draw_histogram(image: np.ndarray) -> np.ndarray:
+def draw_histogram(image: np.ndarray, source: np.ndarray = None) -> np.ndarray:
 	# draw in upper right corner
-	width = int(image.shape[0] * 0.2)
+	width = int(min(image.shape[:2]) * 0.2)
 	height = int(width/2)
 	margin = int(width*0.05)
 
-	x2 = image.shape[0] - margin
+	x2 = image.shape[1] - margin
 	x1 = x2 - width
 	y1 = margin
 	y2 = y1 + height
+	hist_src = source if source is not None else image
 	# copy part of image to draw on
 	hist_image = image[y1:y2,x1:x2]
 	white_rect = np.ones(hist_image.shape, dtype=np.uint8) * 255
 	hist_image = cv2.addWeighted(hist_image, 0.7, white_rect, 0.3, 1.0)
 	# calculate histogram
-	for channel, color in enumerate(([255,0,0],[0,255,0],[0,0,255])):
+	for channel in range(3):
+		color = [0,0,0]
+		color[channel] = 255
 		ch_img = np.zeros_like(hist_image)
 		# calc histogram
 		bins = np.linspace(0,1,256)
-		hist = cv2.calcHist([image], [channel], None, [256], [0,256])[:,0]
+		hist = cv2.calcHist([hist_src], [channel], None, [256], [0,256])[:,0].astype(float)
+		# logarithmic histogram
+		hist = np.log(hist+1)
 		# normalize
-		hist = hist / np.max(hist[1:-1])
+		hist /= np.max(hist)
 		hist = np.clip(hist,0,1)
 		#
 		bins = np.concatenate(( [0], bins, [1]))

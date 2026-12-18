@@ -1,0 +1,121 @@
+{% extends "interface.html" %}
+
+{% block page_content %}
+
+<div class="mb-3">
+	<ul class="nav nav-pills nav-fill" id="wizard-steps">
+		<li class="nav-item">
+			<a class="nav-link active" href="#" data-step="1">1. Sensor Crop</a>
+		</li>
+		<li class="nav-item">
+			<a class="nav-link disabled" href="#" data-step="2">2. Diffuser &amp; WB</a>
+		</li>
+		<li class="nav-item">
+			<a class="nav-link disabled" href="#" data-step="3">3. Settleplate</a>
+		</li>
+		<li class="nav-item">
+			<a class="nav-link disabled" href="#" data-step="4">4. White Paper</a>
+		</li>
+		<li class="nav-item">
+			<a class="nav-link disabled" href="#" data-step="5">5. Save</a>
+		</li>
+	</ul>
+</div>
+
+<div class="row align-items-start">
+	<div class="col-md-5 d-flex flex-column" style="min-width: 0;">
+		<h5 id="step-title">Step 1: Sensor Crop</h5>
+		<p id="step-instructions" class="text-muted mb-3"></p>
+
+		<div class="form-group mb-3" id="target-brightness-group" style="display: none;">
+			<div class="input-group input-group-sm">
+				<div class="input-group-prepend">
+					<label class="input-group-text" for="target-brightness">Target Brightness (%)</label>
+				</div>
+				<input type="number" min="5" max="96" step="1" class="form-control" id="target-brightness" value="25">
+			</div>
+		</div>
+
+		<div class="d-flex flex-wrap mb-3">
+			<button id="btn-back" type="button" class="btn btn-outline-secondary mr-2 mb-1">Back</button>
+			<button id="btn-run" type="button" class="btn btn-primary mr-2 mb-1">Run Step</button>
+			<button id="btn-next" type="button" class="btn btn-secondary mr-2 mb-1" disabled>Next &rarr;</button>
+			<button id="btn-save" type="button" class="btn btn-success mr-2 mb-1" style="display: none;">Save Settings</button>
+			<button id="btn-restart" type="button" class="btn btn-outline-danger mb-1" style="display: none;">Restart Wizard</button>
+		</div>
+
+		<div class="alert alert-danger" id="cal-error" style="display: none;"></div>
+		<div class="alert alert-success" id="cal-success" style="display: none;"></div>
+
+		<div class="card flex-grow-1" id="results-card">
+			<div class="card-header py-2">
+				<strong>Results &amp; Settings</strong>
+				<span id="step-target-badge" class="badge badge-secondary float-right">_default</span>
+			</div>
+			<div class="card-body p-2" style="overflow-y: auto; max-height: 360px;">
+				<table class="table table-sm mb-0" id="cal-results">
+					<tbody>
+						<tr><td class="text-muted">Click <strong>Run Step</strong> to capture and analyze.</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<div class="col-md-7 d-flex flex-column" style="min-width: 0;">
+		<div id="photo-panel" class="d-flex flex-column align-items-center w-100">
+			<div id="camera" class="imageview d-flex align-items-center justify-content-center mb-2"
+				style="width: 100%; max-width: min(100%, calc(100vh - 250px)); height: auto; aspect-ratio: 1 / 1; margin: 0 auto;">
+				<div id="camera-placeholder" class="text-center text-light p-4" style="opacity: 0.7;">
+					<i class="fa fa-camera fa-3x mb-2"></i>
+					<div>No capture yet</div>
+				</div>
+				<img id="camera-img" src="" style="display: none; cursor: zoom-in;">
+			</div>
+			<div class="small text-muted text-center w-100">
+				<span class="mr-2"><span style="color: #b8860b;">&#9632;</span> Yellow: search rays</span>
+				<span class="mr-2"><span style="color: #007bff;">&#9632;</span> Blue: detected feature</span>
+				<span class="mr-2"><span style="color: #dc3545;">&#9632;</span> Red / <span style="color: #28a745;">&#9632;</span> Green: crop / sample region</span>
+				<span>&times; Gray: ignored outliers</span>
+			</div>
+		</div>
+
+		<div id="review-panel" class="card w-100" style="display: none;">
+			<div class="card-header py-2">
+				<strong>Calibration Summary (Old vs. New)</strong>
+			</div>
+			<div class="card-body p-2" style="overflow-y: auto; max-height: 520px;">
+				<table class="table table-sm mb-0" id="cal-review-table">
+					<thead>
+						<tr>
+							<th>Setting</th>
+							<th class="text-right">Old Value</th>
+							<th class="text-right">New Value</th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div id="imagemodal" class="modal">
+	<div class="modal-dialog modal-lg modal-dialog-centered">
+		<div class="modal-content">
+			<div class="modal-body p-1">
+				<img src="" data-dismiss="modal" data-target="#imagemodal" id="imagezoom"
+					style="width:100%;cursor:zoom-out">
+			</div>
+		</div>
+	</div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+
+<script src="/static/js/calibrate.js"></script>
+
+{% endblock %}

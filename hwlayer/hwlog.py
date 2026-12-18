@@ -1,6 +1,13 @@
 import sys
+import os
 import logging
 import logging.handlers
+
+# Suppress libcamera C++ internal logs
+os.environ.setdefault('LIBCAMERA_LOG_LEVELS', '*:ERROR')
+
+# Suppress picamera2 internal logs
+logging.getLogger('picamera2').setLevel(logging.WARNING)
 
 # setup logging
 log_root = logging.getLogger()
@@ -11,6 +18,6 @@ log_formatter = logging.Formatter("%(asctime)s | %(name)12s | %(levelname)8s : %
 #log_filehandler.setLevel('DEBUG')
 log_stdhandler = logging.StreamHandler(sys.stdout)
 log_stdhandler.setFormatter(log_formatter)
-log_stdhandler.setLevel('DEBUG')
+log_stdhandler.setLevel('INFO')
 #log_root.addHandler(log_filehandler)
 log_root.addHandler(log_stdhandler)

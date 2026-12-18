@@ -2,6 +2,8 @@ from hwlayer.hwlog import logging
 import time
 from io import BytesIO
 from picamera2 import Picamera2
+Picamera2.set_logging(level=logging.WARNING, output=None)
+logging.getLogger('picamera2').setLevel(logging.WARNING)
 from libcamera import Transform
 try:
 	from libcamera import controls
@@ -27,17 +29,20 @@ class PiHQCamera2(BaseCamera):
 		self._config['controls'].update({
 			'ExposureTimeMode': EXPOSURE_TIME_MODE_MANUAL,
 			'AnalogueGainMode': ANALOGUE_GAIN_MODE_MANUAL,
-			'AnalogueGain': 4.0,
+			'AnalogueGain': 1.0,
 		})
 		self._cam.configure(self._config)
 		self._last_active = 0
 		self._config_changed = True
 		self._control_changed = True
 		self._needs_sync = True
+		self._last_crop = None
+		self._last_flip = None
 		self.rotation = 0
 		super().__init__()
 		
 	def ready_cam(self):
+		restarted = False
 		# check if configuration changed
 		if self._config_changed:
 			self._logger.debug('Config changed')
@@ -45,13 +50,15 @@ class PiHQCamera2(BaseCamera):
 			self._cam.configure(self._config)
 			self._config_changed = False
 			self._needs_sync = True
-		if self._control_changed:
+			restarted = True
+		if not self._cam.started:
+			self._cam.start()
+			self._needs_sync = True
+			restarted = True
+		if self._control_changed or restarted:
 			self._logger.debug('Control changed')
 			self._cam.set_controls(self._config['controls'])
 			self._control_changed = False
-			self._needs_sync = True
-		if not self._cam.started:
-			self._cam.start()
 			self._needs_sync = True
 		self._last_active = time.time()
 
@@ -75,25 +82,34 @@ class PiHQCamera2(BaseCamera):
 
 		target_exp = self._config['controls'].get('ExposureTime')
 		target_gain = self._config['controls'].get('AnalogueGain')
-		self._logger.debug(f"Syncing camera to exp={target_exp}, gain={target_gain}")
+		target_wb = self._config['controls'].get('ColourGains')
+		self._logger.debug(f"Syncing camera to exp={target_exp}, gain={target_gain}, wb={target_wb}")
 
 		req = None
+		m_exp = m_gain = m_wb = None
 		for i in range(15):
 			req = self._cam.capture_request()
 			meta = req.get_metadata()
 			m_exp = meta.get('ExposureTime')
 			m_gain = meta.get('AnalogueGain')
+			m_wb = meta.get('ColourGains')
 
 			exp_ok = (target_exp is None) or (m_exp is not None and abs(m_exp - target_exp) <= max(1000, target_exp * 0.05))
 			gain_ok = (target_gain is None) or (m_gain is not None and abs(m_gain - target_gain) <= max(0.2, target_gain * 0.05))
+			wb_ok = (target_wb is None) or (
+				m_wb is not None
+				and len(m_wb) == 2
+				and abs(m_wb[0] - target_wb[0]) <= max(0.02, target_wb[0] * 0.02)
+				and abs(m_wb[1] - target_wb[1]) <= max(0.02, target_wb[1] * 0.02)
+			)
 
-			if exp_ok and gain_ok:
-				self._logger.debug(f"Sync achieved in {i+1} frames (exp={m_exp}, gain={m_gain})")
+			if exp_ok and gain_ok and wb_ok:
+				self._logger.debug(f"Sync achieved in {i+1} frames (exp={m_exp}, gain={m_gain}, wb={m_wb})")
 				self._needs_sync = False
 				return req
 			req.release()
 
-		self._logger.warning(f"Sync reached frame limit; returning latest frame (exp={m_exp}, gain={m_gain})")
+		self._logger.warning(f"Sync reached frame limit; returning latest frame (exp={m_exp}, gain={m_gain}, wb={m_wb})")
 		self._needs_sync = False
 		return req
 	
@@ -118,6 +134,7 @@ class PiHQCamera2(BaseCamera):
 	def set_exposure(self, exp):
 		if exp is None:
 			return
+		exp = int(exp)
 		if self._config['controls'].get('ExposureTime') != exp:
 			self._config['controls']['ExposureTimeMode'] = EXPOSURE_TIME_MODE_MANUAL
 			self._config['controls']['ExposureTime'] = exp
@@ -137,15 +154,20 @@ class PiHQCamera2(BaseCamera):
 	def set_whitebalance(self, wb_red, wb_blue):
 		if wb_red is None or wb_blue is None:
 			return
-		if self._config['controls'].get('ColourGains') != [wb_red, wb_blue]:
-			self._config['controls']['ColourGains'] = [wb_red, wb_blue]
-			self._logger.debug(f"Setting white balance to {wb_red:0.2f} 1.00 {wb_blue:0.2f}")
+		wb = (float(wb_red), float(wb_blue))
+		if self._config['controls'].get('ColourGains') != wb or self._config['controls'].get('AwbEnable') is not False:
+			self._config['controls']['AwbEnable'] = False
+			self._config['controls']['ColourGains'] = wb
+			self._logger.debug(f"Setting white balance to {wb[0]:0.2f} 1.00 {wb[1]:0.2f}")
 			self._control_changed = True
 	
 	def set_flip(self, horizontal=False, vertical=False):
-		self._logger.debug(f"Setting flip to {horizontal} {vertical}")
-		self._config['transform'] = Transform(hflip=horizontal, vflip=vertical)
-		self._config_changed = True
+		flip_key = (bool(horizontal), bool(vertical))
+		if flip_key != self._last_flip:
+			self._logger.debug(f"Setting flip to {flip_key[0]} {flip_key[1]}")
+			self._config['transform'] = Transform(hflip=flip_key[0], vflip=flip_key[1])
+			self._last_flip = flip_key
+			self._config_changed = True
 	
 	def set_rotation(self, dir:str):
 		if dir == "cw":
@@ -158,13 +180,15 @@ class PiHQCamera2(BaseCamera):
 	def set_crop(self, crop_rect):
 		if crop_rect is None:
 			# reset crop area to default
-			crop_rect = self._cam.camera_properties['PixelArrayActiveAreas'][0] 
-		x_offset, y_offset, width, height = crop_rect
-		
-		self._config['controls']['ScalerCrop'] = (x_offset, y_offset, width, height)
-		self._config['main']['size'] = (width, height)
-		self._cam.align_configuration(self._config)
-		self._config_changed = True
+			crop_rect = self._cam.camera_properties['PixelArrayActiveAreas'][0]
+		x_offset, y_offset, width, height = (int(v) for v in crop_rect)
+		scaler_crop = (x_offset, y_offset, width, height)
+		if scaler_crop != self._last_crop:
+			self._config['controls']['ScalerCrop'] = scaler_crop
+			self._config['main']['size'] = (width, height)
+			self._cam.align_configuration(self._config)
+			self._last_crop = scaler_crop
+			self._config_changed = True
 		
 	def set_resolution(self, resolution):
 		if resolution is None:
